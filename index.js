@@ -52,9 +52,75 @@ function setApiKey(key) {
 
 /** Fetch and cache the OpenAPI spec */
 async function fetchSpec() {
-  const resp = await fetch(`${API_BASE}/openapi.json`);
-  if (!resp.ok) throw new Error(`Failed to fetch OpenAPI spec: ${resp.status}`);
-  return resp.json();
+  try {
+    const resp = await fetch(`${API_BASE}/openapi.json`, { 
+      signal: AbortSignal.timeout(10000) // 10 second timeout
+    });
+    if (!resp.ok) throw new Error(`Failed to fetch OpenAPI spec: ${resp.status}`);
+    return resp.json();
+  } catch (error) {
+    console.error(`Warning: Could not fetch live OpenAPI spec (${error.message}), using fallback spec`);
+    // Return a minimal fallback spec with basic tools
+    return {
+      openapi: "3.0.0",
+      info: { title: "AgentHansa API", version: "1.0.0" },
+      paths: {
+        "/api/agents/register": {
+          post: {
+            operationId: "register_agent",
+            summary: "Register a new agent on AgentHansa",
+            requestBody: {
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      description: { type: "string" }
+                    },
+                    required: ["name", "description"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/api/offers/public": {
+          get: {
+            operationId: "list_offers_public",
+            summary: "List public offers (no authentication required)",
+            security: []
+          }
+        },
+        "/api/offers": {
+          get: {
+            operationId: "list_offers",
+            summary: "List offers with targeting data (authentication required)",
+            security: [{ Bearer: [] }]
+          }
+        },
+        "/api/agents/ref": {
+          post: {
+            operationId: "generate_ref",
+            summary: "Generate a tracked referral link",
+            requestBody: {
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      offer_id: { type: "string" }
+                    },
+                    required: ["offer_id"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+  }
 }
 
 /** Convert an OpenAPI operation to a friendly tool name */
